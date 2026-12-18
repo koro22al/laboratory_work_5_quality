@@ -3,13 +3,28 @@
 from datetime import datetime
 
 import pytest
-
-from app.models import Room
+from sqlalchemy import select
+from app.models import Room, Booking
 from app.repositories import BookingRepository, RoomRepository
 from app.service import book_room
 
-# TODO: пометьте тест маркером integration (@pytest.mark.integration)
-
-# TODO: добавьте комнату в db_session, вызовите book_room через настоящие
-#  RoomRepository и BookingRepository и проверьте, что бронирование
-#  реально лежит в таблице bookings с нужными room_id, start_time и end_time
+@pytest.mark.integration
+def test_bokking_saved_in_postgres(db_session):
+    room=Room(name="Тестовая", capacity=4)
+    db_session.add(room)
+    db_session.flush()
+    start=datetime(2030,1,15,10)
+    end=datetime(2030,1,15,11)
+    
+    booking=book_room(
+        room.id,"Анна",start,end,
+        RoomRepository(db_session),BookingRepository(db_session),
+    )
+    
+    query= select(Booking.room_id,Booking.start_time,Booking.end_time).where(
+        Booking.id==booking.id
+    )
+    row=db_session.execute(query).one()
+    assert row.room_id==room.id
+    assert row.start_time==start
+    assert row.end_time==end
